@@ -2,6 +2,8 @@
 
 AntiMW Lite is a small course-project scanner designed for macOS users who run Linux through Docker Desktop. It demonstrates a controlled anti-malware workflow without claiming to be a commercial security product.
 
+For a Chinese module-by-module explanation, detection algorithm, and end-to-end data flow, see [CODE_GUIDE.md](CODE_GUIDE.md).
+
 ## Features
 
 - SHA-256 allow/deny list checks
