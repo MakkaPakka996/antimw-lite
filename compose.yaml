@@ -1,0 +1,47 @@
+services:
+  antimw:
+    # 构建并运行单容器实验环境；应用网络只连接本地内部网络。
+    build:
+      context: .
+    image: antimw-lite:course
+    read_only: true
+    user: "10001:10001"
+    networks:
+      - antimw-internal
+    ports:
+      - "127.0.0.1:8080:8080"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    volumes:
+      # 样本只读挂载；报告、隔离证据和临时上传分别保存到主机目录。
+      - ./samples:/scan:ro
+      - ./reports:/output:rw
+      - ./quarantine:/quarantine:rw
+      - ./uploads:/uploads:rw
+    command:
+      - web
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    healthcheck:
+      # 仅检查本地 HTTP 健康端点，不执行扫描。
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  antimw-internal: {}

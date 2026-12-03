@@ -1,0 +1,10 @@
+.git
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+quarantine/*
+reports/*
+samples/*
+uploads/*
+tests

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+.venv/
+quarantine/*
+reports/*
+samples/*
+uploads/*
+!quarantine/.gitkeep
+!reports/.gitkeep
+!samples/.gitkeep
+!samples/demo/
+!samples/demo/**
+!uploads/.gitkeep

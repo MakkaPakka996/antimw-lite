@@ -1,0 +1,2 @@
+AntiMW Lite harmless deny-list fixture version 1.
+This file contains no executable code.

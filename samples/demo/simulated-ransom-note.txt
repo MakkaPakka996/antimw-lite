@@ -1,0 +1,3 @@
+ANTI-MALWARE COURSE FIXTURE
+ANTIMW-LITE-SIMULATED-RANSOMWARE-MARKER-v1
+This harmless text file contains no code and performs no action.

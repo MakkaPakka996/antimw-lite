@@ -1,0 +1,24 @@
+[project]
+# 包元数据和最低 Python 版本；当前部署通过 Dockerfile 安装 requirements.txt。
+name = "antimw-lite"
+version = "0.1.0"
+description = "Controlled educational anti-malware scanner"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+# 本地 pytest 配置：指定测试目录和项目导入路径。
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+# Ruff 统一执行 Python 代码格式与静态规则检查。
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S101"]
+
+[tool.bandit]
+# Bandit 检查应用安全常见问题；测试目录从扫描中排除。
+exclude_dirs = ["tests"]

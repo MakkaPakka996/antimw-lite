@@ -1,0 +1,6 @@
+{
+  "chunk_size": 1048576,
+  "heuristic_threshold": 50,
+  "max_file_mb": 50,
+  "sample_bytes": 1048576
+}
