@@ -10,6 +10,12 @@ services:
       - antimw-internal
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      # AI 默认关闭；开启时只把检测证据发送到 DeepSeek，不发送文件原文。
+      ANTIMW_AI_ENABLED: "${ANTIMW_AI_ENABLED:-0}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      DEEPSEEK_BASE_URL: "${DEEPSEEK_BASE_URL:-https://api.deepseek.com}"
+      DEEPSEEK_MODEL: "${DEEPSEEK_MODEL:-deepseek-flash}"
     cap_drop:
       - ALL
     security_opt:

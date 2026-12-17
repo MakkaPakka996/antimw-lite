@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from app.ai_analysis import load_ai_analyzer_from_environment
 from app.config import load_hashes, load_settings
 from app.detectors.hash_detector import HashDetector
 from app.detectors.heuristic_detector import HeuristicDetector
@@ -51,6 +52,9 @@ def run_scan(args: argparse.Namespace) -> int:
         active_yara = yara_detector if yara_detector.available else None
         if yara_detector.unavailable_reason:
             print(f"warning: {yara_detector.unavailable_reason}", file=sys.stderr)
+        ai_analyzer, ai_status = load_ai_analyzer_from_environment()
+        if ai_status == "missing_key":
+            print("warning: AI is enabled but DEEPSEEK_API_KEY is missing", file=sys.stderr)
 
         scanner = Scanner(
             root=args.target,
@@ -60,6 +64,8 @@ def run_scan(args: argparse.Namespace) -> int:
             heuristic_detector=HeuristicDetector(),
             reporter=JsonLinesReporter(args.report),
             quarantine=QuarantineManager(args.quarantine),
+            ai_analyzer=ai_analyzer,
+            ai_status=ai_status,
         )
         summary = scanner.scan()
     except (OSError, ValueError, json.JSONDecodeError) as exc:

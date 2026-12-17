@@ -27,6 +27,7 @@ class ScanRecord:
     heuristic_score: int = 0
     verdict: str = "clean"
     action: str = "report_only"
+    ai_analysis: dict[str, Any] | None = None
     errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

@@ -63,7 +63,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 56px; }
 .metrics-band {
   min-height: 92px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;

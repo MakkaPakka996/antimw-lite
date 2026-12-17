@@ -15,6 +15,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from app.ai_analysis import DeepSeekAnalyzer
 from app.config import ScanSettings, load_hashes, load_settings
 from app.detectors.hash_detector import HashDetector
 from app.detectors.heuristic_detector import HeuristicDetector
@@ -35,6 +36,10 @@ class WebPaths:
     quarantine: Path
     uploads: Path
     demo_path: Path
+    ai_enabled: bool
+    ai_api_key: str
+    ai_base_url: str
+    ai_model: str
 
 
 class WebScanner:
@@ -51,6 +56,18 @@ class WebScanner:
         self.yara_detector = candidate_yara if candidate_yara.available else None
         self.yara_status = "ready" if candidate_yara.available else "unavailable"
         self.yara_message = candidate_yara.unavailable_reason
+        self.ai_analyzer = None
+        self.ai_status = "disabled"
+        if paths.ai_enabled:
+            if paths.ai_api_key:
+                self.ai_analyzer = DeepSeekAnalyzer(
+                    api_key=paths.ai_api_key,
+                    base_url=paths.ai_base_url,
+                    model=paths.ai_model,
+                )
+                self.ai_status = "enabled"
+            else:
+                self.ai_status = "missing_key"
         self.lock = threading.Lock()
         paths.reports.parent.mkdir(parents=True, exist_ok=True)
         paths.quarantine.mkdir(parents=True, exist_ok=True)
@@ -67,6 +84,8 @@ class WebScanner:
                 heuristic_detector=HeuristicDetector(),
                 reporter=JsonLinesReporter(self.paths.reports),
                 quarantine=QuarantineManager(self.paths.quarantine),
+                ai_analyzer=self.ai_analyzer,
+                ai_status=self.ai_status,
             )
             summary = scanner.scan()
             records = [
@@ -104,6 +123,8 @@ class WebScanner:
             "engine": "ready",
             "yara": self.yara_status,
             "yara_message": self.yara_message,
+            "ai": self.ai_status,
+            "ai_model": self.paths.ai_model if self.ai_status == "enabled" else None,
             "counts": counts,
             "files": len(records),
             "scans": len(scan_ids),
@@ -126,6 +147,11 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
         QUARANTINE_PATH=os.getenv("ANTIMW_QUARANTINE", "/quarantine"),
         UPLOAD_PATH=os.getenv("ANTIMW_UPLOADS", "/uploads"),
         DEMO_PATH=os.getenv("ANTIMW_DEMO_PATH", "/scan/demo"),
+        AI_ENABLED=os.getenv("ANTIMW_AI_ENABLED", "0").strip().lower()
+        in {"1", "true", "yes", "on"},
+        AI_API_KEY=os.getenv("DEEPSEEK_API_KEY", ""),
+        AI_BASE_URL=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+        AI_MODEL=os.getenv("DEEPSEEK_MODEL", "deepseek-flash"),
         MAX_CONTENT_LENGTH=55 * 1024 * 1024,
     )
     if overrides:
@@ -140,6 +166,10 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
         quarantine=Path(app.config["QUARANTINE_PATH"]),
         uploads=Path(app.config["UPLOAD_PATH"]),
         demo_path=Path(app.config["DEMO_PATH"]),
+        ai_enabled=bool(app.config["AI_ENABLED"]),
+        ai_api_key=str(app.config["AI_API_KEY"]),
+        ai_base_url=str(app.config["AI_BASE_URL"]),
+        ai_model=str(app.config["AI_MODEL"]),
     )
     engine = WebScanner(paths)
     app.extensions["antimw_engine"] = engine
@@ -152,7 +182,9 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
     @app.get("/api/health")
     def health() -> Any:
         """容器健康检查端点，不触发实际文件扫描。"""
-        return jsonify({"status": "ok", "engine": "ready", "yara": engine.yara_status})
+        return jsonify(
+            {"status": "ok", "engine": "ready", "yara": engine.yara_status, "ai": engine.ai_status}
+        )
 
     @app.get("/api/status")
     def status() -> Any:

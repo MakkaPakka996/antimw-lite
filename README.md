@@ -13,7 +13,8 @@ For a Chinese module-by-module explanation, detection algorithm, and end-to-end 
 - Size limits and chunked hashing
 - Copy-only quarantine with hash verification and metadata
 - One JSON Lines record for every clean, suspicious, malicious, skipped, or failed file
-- Non-root, read-only, network-disabled Docker container
+- Optional DeepSeek evidence explanation for suspicious or malicious results; it never changes the local verdict
+- Non-root, read-only Docker container
 
 ## Visual console on macOS
 
@@ -33,7 +34,21 @@ Stop the console with:
 docker compose down
 ```
 
-The service binds only to localhost and the application does not make outbound requests. Uploaded temporary files are removed after each scan; suspicious or malicious content is preserved only as a verified quarantine copy.
+The service binds only to localhost. With AI disabled, the application does not make outbound requests. Uploaded temporary files are removed after each scan; suspicious or malicious content is preserved only as a verified quarantine copy.
+
+## Optional DeepSeek analysis
+
+AI analysis is disabled by default. When enabled, the scanner sends only structured evidence—file name, size, SHA-256, hash-list result, YARA matches, heuristic flags, score, and the local verdict—to DeepSeek. It never sends the file contents, and the deterministic local verdict remains authoritative.
+
+Configure the key in the shell or in an untracked local `.env` file, then rebuild/start the service:
+
+```bash
+export ANTIMW_AI_ENABLED=1
+export DEEPSEEK_API_KEY='your-key-here'
+docker compose up -d --build
+```
+
+You can copy `.env.example` as a naming reference. Never commit a real key. If the API is unavailable, the scan still completes and the report records that the advisory explanation was unavailable. Enabling this option allows outbound requests from the container to the configured DeepSeek endpoint.
 
 The image is multi-architecture because it uses the official Python 3.12 slim image. Docker Desktop automatically selects Apple Silicon (`arm64`) or Intel (`amd64`).
 

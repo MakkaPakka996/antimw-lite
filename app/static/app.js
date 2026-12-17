@@ -12,6 +12,7 @@ const elements = {
   limitLabel: document.querySelector("#limitLabel"),
   metricFiles: document.querySelector("#metricFiles"),
   metricFindings: document.querySelector("#metricFindings"),
+  metricAi: document.querySelector("#metricAi"),
   metricQuarantine: document.querySelector("#metricQuarantine"),
   metricScans: document.querySelector("#metricScans"),
   metricYara: document.querySelector("#metricYara"),
@@ -67,6 +68,7 @@ const messages = {
     heur_double_extension_executable: "双扩展名可执行文件", heur_executable_extension_without_header: "扩展名与文件头不符",
     heur_executable_header_extension_mismatch: "可执行文件头伪装", heur_high_entropy_sample: "高熵内容",
     heur_misleading_document_extension: "文档扩展名伪装", heur_suspicious_filename: "可疑文件名",
+    aiAnalysis: "AI 分析", aiUnavailable: "AI 分析不可用", aiRisk: "AI 风险", aiEnabled: "已启用", aiDisabled: "未启用", aiMissingKey: "缺少 key",
   },
   en: {
     brandSubtitle: "Lab Console", engineOnline: "Engine online", refresh: "Refresh data", overview: "Runtime overview",
@@ -88,6 +90,7 @@ const messages = {
     heur_double_extension_executable: "Double-extension executable", heur_executable_extension_without_header: "Executable extension without matching header",
     heur_executable_header_extension_mismatch: "Executable header extension mismatch", heur_high_entropy_sample: "High-entropy content",
     heur_misleading_document_extension: "Misleading document extension", heur_suspicious_filename: "Suspicious filename",
+    aiAnalysis: "AI analysis", aiUnavailable: "AI analysis unavailable", aiRisk: "AI risk", aiEnabled: "Enabled", aiDisabled: "Disabled", aiMissingKey: "Missing key",
   },
 };
 
@@ -234,6 +237,15 @@ function actionLabel(action) {
   return labels[action] || action;
 }
 
+function aiAnalysisLabel(analysis) {
+  // AI 只展示解释结果；最终 verdict 始终来自本地确定性检测器。
+  if (!analysis) return "";
+  if (analysis.status !== "ok") return `${t("aiAnalysis")}: ${t("aiUnavailable")}`;
+  const risk = analysis.risk || "unknown";
+  const summary = analysis.summary || t("aiUnavailable");
+  return `${t("aiAnalysis")} (${t("aiRisk")}: ${risk}) ${summary}`;
+}
+
 function renderResult(payload) {
   // 渲染本次 API 返回的汇总和逐文件结果，并缓存以支持语言重绘。
   latestResult = payload;
@@ -284,6 +296,12 @@ function renderResult(payload) {
     const action = document.createElement("div");
     action.textContent = `${t("operation")} ${actionLabel(record.action)} · ${formatBytes(record.size)}`;
     details.append(evidence, hash, action);
+    const ai = aiAnalysisLabel(record.ai_analysis);
+    if (ai) {
+      const aiLine = document.createElement("div");
+      aiLine.textContent = ai;
+      details.append(aiLine);
+    }
     item.append(top, details);
     elements.resultRecords.append(item);
   }
@@ -342,6 +360,8 @@ async function refreshStatus() {
     elements.metricYara.textContent = data.yara === "ready"
       ? (currentLanguage === "zh" ? "已加载" : "Loaded")
       : (currentLanguage === "zh" ? "不可用" : "Unavailable");
+    const aiLabels = { enabled: t("aiEnabled"), disabled: t("aiDisabled"), missing_key: t("aiMissingKey") };
+    elements.metricAi.textContent = aiLabels[data.ai] || data.ai || t("aiDisabled");
     elements.limitLabel.textContent = `≤ ${data.max_file_mb} MB`;
     renderActivity(data.recent || []);
   } catch (error) {

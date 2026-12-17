@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
+from app.ai_analysis import AIAnalyzerLike
 from app.config import ScanSettings
 from app.decision import decide_verdict
 from app.detectors.hash_detector import HashDetector
@@ -47,6 +48,8 @@ class Scanner:
         heuristic_detector: HeuristicDetector,
         reporter: JsonLinesReporter,
         quarantine: QuarantineManager,
+        ai_analyzer: AIAnalyzerLike | None = None,
+        ai_status: str = "disabled",
     ) -> None:
         """保存依赖并为本次扫描生成 ID，供每条记录关联同一任务。"""
         self.root = root
@@ -56,6 +59,8 @@ class Scanner:
         self.heuristic_detector = heuristic_detector
         self.reporter = reporter
         self.quarantine = quarantine
+        self.ai_analyzer = ai_analyzer
+        self.ai_status = ai_status
         self.scan_id = str(uuid.uuid4())
 
     def scan(self) -> dict[str, object]:
@@ -82,6 +87,7 @@ class Scanner:
             "counts": counts,
             "findings": counts["suspicious"] + counts["malicious"],
             "report": str(self.reporter.path),
+            "ai": self.ai_status,
         }
 
     def _walk(self, path: Path) -> Iterator[Candidate]:
@@ -145,6 +151,19 @@ class Scanner:
             heuristic_threshold=self.settings.heuristic_threshold,
             errors=record.errors,
         )
+        # AI 只解释已有发现，不参与 verdict；调用失败也不能把原判定改成 error。
+        if self.ai_analyzer is not None and record.verdict in {"suspicious", "malicious"}:
+            try:
+                record.ai_analysis = self.ai_analyzer.analyze(record)
+            except Exception:
+                record.ai_analysis = {
+                    "status": "unavailable",
+                    "risk": "unknown",
+                    "reason": "analyzer_failed",
+                    "summary": "AI explanation failed; deterministic evidence remains authoritative.",
+                    "reasons": [],
+                    "recommendation": "Review the local detector evidence manually.",
+                }
         # 可疑或恶意只复制到隔离区；原始样本保持不动以满足实验可复查性。
         if record.verdict in {"malicious", "suspicious"} and record.sha256:
             try:

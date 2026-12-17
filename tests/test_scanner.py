@@ -24,6 +24,23 @@ class StubYara:
         return list(self.matches)
 
 
+class StubAI:
+    """替代远程模型，验证 AI 只解释本地检测结果。"""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def analyze(self, record: object) -> dict[str, object]:
+        self.calls += 1
+        return {
+            "status": "ok",
+            "risk": "high",
+            "summary": "A deterministic detector found strong evidence.",
+            "reasons": ["YARA evidence"],
+            "recommendation": "Review the quarantine copy.",
+        }
+
+
 class ScannerTests(unittest.TestCase):
     """用临时目录验证扫描、隔离、大小限制和符号链接安全行为。"""
 
@@ -38,7 +55,12 @@ class ScannerTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def scanner(self, yara: StubYara | None = None, max_bytes: int = 1024 * 1024) -> Scanner:
+    def scanner(
+        self,
+        yara: StubYara | None = None,
+        max_bytes: int = 1024 * 1024,
+        ai: StubAI | None = None,
+    ) -> Scanner:
         return Scanner(
             root=self.scan_root,
             settings=ScanSettings(max_file_bytes=max_bytes),
@@ -47,6 +69,8 @@ class ScannerTests(unittest.TestCase):
             heuristic_detector=HeuristicDetector(),
             reporter=JsonLinesReporter(self.report_path),
             quarantine=QuarantineManager(self.quarantine_path),
+            ai_analyzer=ai,
+            ai_status="enabled" if ai else "disabled",
         )
 
     def records(self) -> list[dict[str, object]]:
@@ -77,6 +101,19 @@ class ScannerTests(unittest.TestCase):
         self.assertTrue(source.exists())
         self.assertEqual(len(list(self.quarantine_path.glob("*.sample"))), 1)
         self.assertEqual(len(list(self.quarantine_path.glob("*.json"))), 1)
+
+    def test_ai_explains_finding_without_changing_verdict(self) -> None:
+        """AI 只补充解释字段，最终判定仍由 YARA 决策规则产生。"""
+        source = self.scan_root / "eicar.com.txt"
+        source.write_text("harmless test content", encoding="utf-8")
+        ai = StubAI()
+
+        summary = self.scanner(StubYara(["Course_EICAR_Test_File"]), ai=ai).scan()
+
+        self.assertEqual(summary["counts"]["malicious"], 1)
+        self.assertEqual(summary["ai"], "enabled")
+        self.assertEqual(ai.calls, 1)
+        self.assertEqual(self.records()[0]["ai_analysis"]["risk"], "high")
 
     def test_large_file_is_skipped(self) -> None:
         """超过配置上限的文件应跳过并记录具体动作。"""
